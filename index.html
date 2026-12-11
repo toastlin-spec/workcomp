@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>職災案件管理</title>
+<meta name="claude:search" content="職安承辦人用的職災補償案件管理 App：每位受傷同仁一個案件，依事故、住院、失能或身故情形，自動列出勞保局災保給付、雇主補償、福委會補助與團體傷害保險可申請項目、估算金額與實際截止日。可追蹤每項送件、核准、入帳進度與申請文件，總覽頁依期限排序。類似案件追蹤表、理賠進度看板、PWA 工具。">
+<meta name="theme-color" content="#16181d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 承辦人的工作台：冷靜、精確、一眼看到哪件快到期
+   IDEA: 工地安全告示牌 + 公文追蹤卡：黃黑警示條、每案一張卡、期限像倒數
+   PICTURE: 首屏即「依截止日排序的待辦期限表」與案件卡，紅黃標示逼近期限
+   COLOUR and TYPE: 白底炭黑、工安黃重點；來源色 勞保局藍／雇主灰／福委會橘／團保青；Noto Sans TC
+   LAYOUT: 黑色頁首＋分頁；案件頁左表單右結果，820px 以下堆疊 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111418);--panel:light-dark(#f4f4f1,#1a1e24);--card:light-dark(#fff,#1d2229);--ink:light-dark(#16181d,#eceae4);--mute:light-dark(#5b6068,#a3a8b0);--rule:light-dark(#dedcd5,#2c313a);
+--yel:#ffc400;--blk:#16181d;--red:light-dark(#c8102e,#ff6b7d);--ok:light-dark(#1d7a3a,#5fd68a);
+--gov:light-dark(#0a5cff,#5b93ff);--emp:light-dark(#5d626b,#a7adb7);--wel:light-dark(#c25e00,#ff9d3d);--grp:light-dark(#007a72,#3cc7bc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.hz{height:10px;background:repeating-linear-gradient(-45deg,var(--yel) 0 14px,var(--blk) 14px 28px)}
+header{background:var(--blk);color:#f4f2ec;padding:16px max(4vw,16px) 0}
+.in,.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;gap:12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+h1{font-weight:900;font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:0}
+h1 b{color:var(--yel)}
+.sub{color:#bdbab1;font-size:13px}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-top:12px}
+nav a{flex:none;color:#e9e6de;text-decoration:none;padding:11px 16px;border-radius:10px 10px 0 0;font-weight:500;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:700}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+section[hidden]{display:none}
+h2{font-size:24px;line-height:1.2;margin:0 0 4px;font-weight:900}
+h3{font-size:17px;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:72ch}
+.note{font-size:13px;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:var(--panel);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.1;white-space:nowrap}
+.kpi.warn{background:var(--blk);color:#f4f2ec}.kpi.warn b{color:var(--yel)}
+.kpi.bad b{color:var(--red)}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.t th{font-size:13px;color:var(--mute);font-weight:500}
+.nw{white-space:nowrap}.r{text-align:right!important;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.gov{--c:var(--gov)}.emp{--c:var(--emp)}.wel{--c:var(--wel)}.grp{--c:var(--grp)}
+.dot{background:var(--c)}
+.due{font-weight:700;white-space:nowrap}.due.over{color:var(--red)}.due.soon{background:var(--yel);color:var(--blk);padding:1px 6px;border-radius:6px}
+.cards{display:grid;gap:10px}
+.cc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.cc:hover{border-color:var(--ink)}
+.cc .nm{font-weight:700;font-size:17px}
+.bar{height:8px;background:var(--panel);border-radius:4px;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:var(--ok)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--mute);white-space:nowrap;display:inline-block}
+.tag.x{background:var(--blk);color:var(--yel)}
+button{font:inherit;font-weight:700;min-height:44px;padding:9px 16px;border-radius:10px;border:0;background:var(--yel);color:var(--blk);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+button.sm{min-height:36px;padding:5px 12px;font-size:14px}
+button.dk{background:var(--blk);color:#fff}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* 表單 */
+fieldset{border:1px solid var(--rule);border-radius:12px;padding:12px 14px 4px;margin:0 0 14px}
+legend{font-weight:700;padding:0 6px}
+label{display:block;font-size:14px;font-weight:500;margin:0 0 10px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;min-height:42px;border:1px solid var(--rule);border-radius:9px;background:var(--bg);color:var(--ink);margin-top:3px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ck{display:flex;gap:8px;align-items:center;font-weight:700;margin:4px 0 10px}
+.ck input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--blk)}
+.sev{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.sev label{margin:0;display:flex;align-items:center;gap:8px;border:1px solid var(--rule);border-radius:99px;padding:6px 14px;min-height:44px;cursor:pointer}
+.sev input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--blk)}
+.sev label:has(input:checked){background:var(--blk);color:var(--yel);border-color:var(--blk)}
+.sub-f[hidden]{display:none}
+/* 結果 */
+.sum{background:var(--blk);color:#f4f2ec;border-radius:16px;padding:18px 20px;margin-bottom:16px}
+.sum .big{font-size:clamp(30px,5vw,46px);font-weight:900;color:var(--yel);line-height:1.05;white-space:nowrap}
+.sum .sp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;font-size:13px;color:#c9c6bd}
+.sum .sp b{display:block;color:#fff;font-size:15px;white-space:nowrap}
+@media(max-width:520px){.sum .sp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.src{margin:16px 0 6px;font-weight:900;color:var(--c);display:flex;justify-content:space-between;gap:8px}
+.it{border:1px solid var(--rule);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--card)}
+.it.na{opacity:.62;border-left-style:dashed}
+.it .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.it .a{font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+.it .ctl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.it .ctl select,.it .ctl input{min-height:38px;font-size:15px;padding:6px 8px;margin:0}
+@media(max-width:520px){.it .ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.it .ctl input[type=date]{grid-column:1/-1}}
+.chk{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.chk label{display:flex;gap:10px;align-items:flex-start;margin:0;padding:9px 12px;border:1px solid var(--rule);border-radius:10px;cursor:pointer;font-weight:400}
+.chk input{width:22px;height:22px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--blk)}
+.chk input:checked+div{color:var(--mute);text-decoration:line-through}
+.chk small{display:block;font-size:12.5px;color:var(--mute);text-decoration:none}
+.empty{border:1px dashed var(--rule);border-radius:12px;padding:22px;color:var(--mute);text-align:center}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+/* 申請摘要（列印） */
+.pv{max-width:860px;margin:0 auto;overflow-x:auto;background:#fff;color:#16181d;border:1px solid var(--rule);border-radius:12px;padding:32px 36px;font-size:14px;line-height:1.5}
+.pv h2{font-size:22px;margin:0}.pv .meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 16px;margin:14px 0;padding:10px 0;border-block:2px solid #16181d}
+.pv .meta div{font-size:13px}.pv .meta b{display:block;font-size:14px}
+.pv table{width:100%;border-collapse:collapse;margin:6px 0 14px}.pv th,.pv td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top;font-size:13px}
+.pv th{background:#f1f1ee;font-weight:700}.pv .gh td{background:#e6e5df;color:#16181d;font-weight:900;border-top:2px solid #16181d;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pv .docs{columns:2;column-gap:24px;margin:6px 0 14px;padding:0;list-style:none}.pv .docs li{break-inside:avoid;padding:2px 0;font-size:13px}
+.pv .sign{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}.pv .sign div{border:1px solid #888;height:84px;padding:6px;font-size:12px}
+.pv h3{font-size:15px;margin:16px 0 4px;color:#16181d}
+.pv .fine{font-size:11.5px;color:#555;margin-top:12px}
+@media(max-width:600px){.pv{padding:18px 14px}.pv .meta{grid-template-columns:repeat(2,minmax(0,1fr))}.pv .docs{columns:1}.pv .sign{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.hz,header,footer,.noprint,.toast{display:none!important}body{background:#fff}.band{padding:0}.pv{border:0;padding:0;max-width:none}@page{size:A4;margin:14mm}}
+#inst[hidden]{display:none}
+.btnl{display:inline-flex;align-items:center;min-height:44px;padding:9px 16px;border-radius:10px;background:var(--blk);color:#fff;font-weight:700;text-decoration:none}
+:root[data-theme=dark] .btnl,.btnl{outline-offset:2px}
+footer{padding:16px max(4vw,16px) 36px;font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+footer a{color:inherit}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--blk);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;gap:10px;align-items:center;z-index:9}
+.toast.on{opacity:1;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="rules.js"></script>
+</head>
+<body>
+<div class="hz"></div>
+<header><div class="in">
+<div class="top"><h1>職災案件<b>管理</b></h1><span class="acts"><span class="sub" id="net">職安承辦用｜勞保局・雇主・福委會・團保</span><button class="sm" id="inst" hidden>安裝 App</button></span></div>
+<nav id="nav"><a href="#cases">案件總覽</a><a href="#case">案件內容</a><a href="#rules">規則一覽</a><a href="#settings">設定與備份</a></nav>
+</div></header>
+
+<main>
+<section id="v-cases" class="band"><div class="wrap">
+<div class="kpis" id="kpis"></div>
+<div class="grid2">
+<div>
+<div class="acts" style="justify-content:space-between;margin-bottom:8px"><h2>即將到期的申請</h2><label class="ck" style="margin:0;font-weight:500"><input type="checkbox" id="f-all"> 顯示已送件項目</label></div>
+<p class="lead">所有進行中案件、尚未送件的項目，依截止日排序。黃底：14 天內；紅字：已逾期。</p>
+<div class="scroll"><table class="t stack" id="dtab"><thead><tr><th>截止日</th><th>同仁</th><th>項目</th><th class="r">估算金額</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div>
+<div class="acts" style="justify-content:space-between;margin-bottom:8px"><h2>案件</h2><button id="new">＋ 新增案件</button></div>
+<div class="acts" style="margin-bottom:10px"><input id="q" placeholder="搜尋姓名、工號、單位" style="flex:1;margin:0"><select id="fs" style="width:auto;margin:0"><option value="open">進行中</option><option value="closed">已結案</option><option value="all">全部</option></select></div>
+<div class="cards" id="cards"></div>
+</div>
+</div>
+</div></section>
+
+<section id="v-case" class="band" hidden><div class="wrap" id="cw"></div></section>
+
+<section id="v-print" class="band" hidden><div class="wrap">
+<div class="acts noprint" style="justify-content:space-between;margin-bottom:14px"><a href="#case" class="note">← 回案件內容</a>
+<div class="acts"><button class="dk" id="p-print">列印／存成 PDF</button><button class="ghost" id="p-copy">複製摘要文字</button></div></div>
+<p class="note noprint" id="p-hint"></p>
+<div class="pv" id="pv"></div>
+</div></section>
+
+<section id="v-rules" class="band" hidden><div class="wrap">
+<h2>規則一覽</h2>
+<p class="lead" id="rv"></p>
+<div class="scroll"><table class="t stack" id="rtab"><thead><tr><th>來源</th><th>項目</th><th>何時列入</th><th>金額</th><th>期限</th><th>文件</th></tr></thead><tbody></tbody></table></div>
+<h3 style="margin-top:26px">承辦提醒</h3>
+<ul class="note" style="font-size:15px;color:var(--ink)">
+<li>職災就醫請同仁使用「職業傷病門診單」：免健保部分負擔，所以福委會「醫療補助」通常沒有可補的金額。</li>
+<li>團保補的是勞保沒付的部分：自費醫材、病房差額等，以實支實付申請，並另領住院日額。</li>
+<li>診斷證明書會用在勞保局、福委會、團保三處，建議一次申請 3～4 份正本。</li>
+<li>福委會醫療補助要查驗收據正本後在影本上核章，再把正本送團保理賠，避免重複或遺失。</li>
+<li>福委會「家庭扶助」限無薪病假；職災公傷病假由雇主照原領工資補償，通常不適用。</li>
+</ul>
+</div></section>
+
+<section id="v-settings" class="band" hidden><div class="wrap">
+<div class="grid2">
+<div>
+<h2>團保保額</h2>
+<p class="lead">保單上的身故、失能保額知道後填在這裡，所有案件會自動更新。空白表示「保額待補」。</p>
+<form id="sf" onsubmit="return false">
+<div class="row"><label>身故保險金（元）<input id="s-death" type="number" inputmode="numeric" min="0"></label><label>失能保險金最高額（元）<input id="s-disab" type="number" inputmode="numeric" min="0"></label></div>
+<div class="row"><label>實支實付每次上限（元）<input id="s-medcap" type="number" inputmode="numeric" min="0"></label><label>住院日額（元／日）<input id="s-daily" type="number" inputmode="numeric" min="0"></label></div>
+<label>住院日額給付天數上限<input id="s-dmax" type="number" inputmode="numeric" min="0"></label>
+<button type="button" id="s-save">儲存保額</button>
+</form>
+</div>
+<div>
+<h2>備份與匯出</h2>
+<p class="lead">案件資料只存在這台電腦的瀏覽器裡，不會上傳。請定期複製備份，貼到公司內部文件保存；換電腦時再貼上匯入。</p>
+<div class="acts"><button class="dk" id="b-copy">複製完整備份（JSON）</button><button class="ghost" id="b-csv">複製案件總表（可貼到 Excel）</button></div>
+<textarea id="b-box" rows="5" placeholder="匯入：把先前複製的 JSON 備份貼在這裡" style="margin-top:14px"></textarea>
+<div class="acts" style="margin-top:8px"><button class="ghost" id="b-imp">匯入並取代目前資料</button></div>
+<p class="note" id="b-info" style="margin-top:12px"></p>
+</div>
+</div>
+</div></section>
+</main>
+
+<footer><div class="wrap">依據：勞工職業災害保險及保護法、勞動基準法第 59 條、H2G002 同仁福利優惠實施辦法（A2 版 2021.04.01）、新光產險團體傷害保險定稿摘要。金額為估算，以勞保局、福委會、保險公司核定為準。勞保局專線 0800-078-777。<a href="https://www.bli.gov.tw/">勞保局網站</a></div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const R=window.RULES;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>typeof n==='number'?'NT$ '+Math.round(n).toLocaleString('zh-TW'):String(n);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('無法儲存：瀏覽器儲存空間不可用')}}};
+let tt;const toast=(m,undo)=>{const t=$('#toast');t.innerHTML='';const s=document.createElement('span');s.textContent=m;t.append(s);
+  if(undo){const b=document.createElement('button');b.className='sm';b.textContent='復原';b.onclick=()=>{undo();t.classList.remove('on')};t.append(b)}
+  t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),undo?6000:2200)};
+
+/* 日期：一律本地日期 */
+const pd=s=>{if(!s)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const fd=d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
+const sd=d=>d?`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`:'';
+const addD=(d,n)=>d?new Date(d.getFullYear(),d.getMonth(),d.getDate()+n):null;
+const addM=(d,n)=>{if(!d)return null;const r=new Date(d.getFullYear(),d.getMonth()+n,d.getDate());if(r.getDate()!==d.getDate())r.setDate(0);return r};
+const addY=(d,n)=>addM(d,12*n);
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const diff=(a,b)=>Math.round((b-a)/864e5);
+
+/* 設定：團保保額覆寫 */
+const SET_KEYS={grpDeath:'#s-death',grpDisab:'#s-disab',grpMedCap:'#s-medcap',grpDaily:'#s-daily',grpDailyMax:'#s-dmax'};
+function applySet(){const s=store.get('wc2.set',{});for(const k in SET_KEYS){if(s[k]!=null&&s[k]!=='')R.CFG[k]=+s[k];else if(k==='grpDeath'||k==='grpDisab')R.CFG[k]=null}}
+const DEF={grpMedCap:R.CFG.grpMedCap,grpDaily:R.CFG.grpDaily,grpDailyMax:R.CFG.grpDailyMax};
+
+/* 案件資料 */
+const blank=()=>({id:'c'+Date.now().toString(36),name:'',emp:'',unit:'',role:'general',hire:'',acc:fd(today()),type:'',desc:'',hosp:false,admit:'',out:'',ret:'',dis:false,disd:'',death:false,dth:'',fun:'',ins:'',wage:'',copay:0,selfPay:0,major:false,majorFee:0,st:{},docs:{},closed:false,created:fd(today())});
+let cases=store.get('wc2.cases',null);
+if(!cases){const t=today(),a=addD(t,-40);cases=[
+  Object.assign(blank(),{id:'demo1',name:'範例：陳○○',emp:'A0123',unit:'桃園廠 運務課',hire:'2019-03-01',acc:fd(a),type:'裝卸貨物時遭貨物壓傷左腳',hosp:true,admit:fd(a),out:fd(addD(a,8)),ret:fd(addD(a,52)),ins:'45800',wage:'52000',selfPay:18600,st:{'g-sick':{s:'送件',date:fd(addD(a,20))}}}),
+  Object.assign(blank(),{id:'demo2',name:'範例：林○○',emp:'P0456',unit:'台中站 加油站',role:'pump',hire:fd(addM(t,-8)),acc:fd(addD(t,-10)),type:'上班途中機車事故（通勤災害）',ins:'31800',wage:'31800',copay:620,selfPay:3200})];
+  store.set('wc2.cases',cases)}
+const save=()=>store.set('wc2.cases',cases);
+let sel=store.get('wc2.sel',null);
+
+/* 計算 */
+function ctx(c){
+  const acc=pd(c.acc)||today(),hire=pd(c.hire),out=c.hosp?pd(c.out):null,admit=c.hosp?pd(c.admit):null;
+  const end=c.death&&pd(c.dth)?pd(c.dth):(pd(c.ret)||today());
+  const days=Math.max(0,diff(acc,end));
+  const ins=Math.min(+c.ins||0,R.CFG.insMax),wage=+c.wage||0;
+  const pay=Math.min(Math.max(days-3,0),730),dd=ins/30;
+  const sick=Math.min(pay,60)*dd+Math.max(pay-60,0)*dd*.7;
+  const hospDays=admit&&out?Math.max(0,diff(admit,out)+1):0;
+  const tenureM=hire?(acc.getFullYear()-hire.getFullYear())*12+acc.getMonth()-hire.getMonth()-(acc.getDate()<hire.getDate()?1:0):999;
+  return {acc,out,admit,disd:pd(c.disd),dth:pd(c.dth),fun:pd(c.fun),days,ins,wage,sick,pay,hospDays,tenureM,ongoing:!pd(c.ret)&&!c.death,addD,addM,addY,money};
+}
+function evalCase(c){
+  const x=ctx(c);
+  const list=R.ITEMS.filter(i=>{try{return i.applies(c,x)}catch(e){return false}}).map(i=>{
+    const na=i.elig?i.elig(c,x):'';const amt=i.amount(c,x);const due=i.due?i.due(c,x):{d:null,t:''};
+    const st=c.st[i.id]||{};const status=st.s||(na?'不適用':'待辦');
+    return {i,na,amt,due,note:i.note?i.note(c,x):'',st,status}});
+  const num=v=>typeof v==='number'?v:0;
+  const valid=list.filter(r=>!r.na&&r.status!=='不申請');
+  const est=valid.reduce((t,r)=>t+num(r.amt),0);
+  const paid=list.filter(r=>r.status==='入帳').reduce((t,r)=>t+(r.st.amt!=null&&r.st.amt!==''?+r.st.amt:num(r.amt)),0);
+  const done=valid.filter(r=>r.status==='入帳').length;
+  const pend=valid.filter(r=>r.status==='待辦'&&r.due.d).sort((a,b)=>a.due.d-b.due.d);
+  return {x,list,est,paid,done,total:valid.length,next:pend[0]};
+}
+const dueCls=d=>{if(!d)return '';const n=diff(today(),d);return n<0?'over':n<=14?'soon':''};
+const dueTxt=d=>{if(!d)return '—';const n=diff(today(),d);return `${sd(d)}（${n<0?'逾期 '+(-n)+' 天':n===0?'今天':'剩 '+n+' 天'}）`};
+
+/* 總覽 */
+function renderCases(){
+  const all=$('#f-all').checked,q=$('#q').value.trim(),fs=$('#fs').value;
+  const open=cases.filter(c=>!c.closed);let rows=[],soon=0,over=0,paid=0;
+  cases.forEach(c=>{const e=evalCase(c);paid+=e.paid;if(c.closed)return;
+    e.list.forEach(r=>{if(r.na||r.status==='不申請'||r.status==='入帳')return;if(!all&&r.status!=='待辦')return;if(!r.due.d)return;
+      const k=dueCls(r.due.d);if(r.status==='待辦'){if(k==='over')over++;else if(k==='soon')soon++}
+      rows.push({c,r})})});
+  rows.sort((a,b)=>a.r.due.d-b.r.due.d);
+  $('#kpis').innerHTML=`<div class="kpi"><span class="note">進行中案件</span><b>${open.length}</b></div>
+  <div class="kpi ${soon?'warn':''}"><span class="note">14 天內到期</span><b>${soon}</b></div>
+  <div class="kpi ${over?'bad':''}"><span class="note">已逾期未送件</span><b>${over}</b></div>
+  <div class="kpi"><span class="note">累計已入帳</span><b>${money(paid)}</b></div>`;
+  $('#dtab tbody').innerHTML=rows.length?rows.map(({c,r})=>`<tr data-open="${esc(c.id)}" style="cursor:pointer"><td><span class="due ${dueCls(r.due.d)}">${dueTxt(r.due.d)}</span></td><td>${esc(c.name)}</td><td class="${r.i.src}"><span class="dot"></span>${esc(R.S[r.i.src].short)}｜${esc(r.i.name)}${r.status!=='待辦'?` <span class="tag">${esc(r.status)}</span>`:''}</td><td class="r nw">${typeof r.amt==='number'?money(r.amt):'<span class="note">'+esc(r.amt)+'</span>'}</td></tr>`).join('')
+    :`<tr><td colspan="4"><div class="empty">沒有待送件且有截止日的項目。</div></td></tr>`;
+  const list=cases.filter(c=>fs==='all'||(fs==='closed')===!!c.closed).filter(c=>!q||[c.name,c.emp,c.unit,c.type].join(' ').includes(q)).sort((a,b)=>(b.acc||'').localeCompare(a.acc||''));
+  $('#cards').innerHTML=list.length?list.map(c=>{const e=evalCase(c);return `<button class="cc" data-open="${esc(c.id)}">
+    <div><div class="nm">${esc(c.name||'（未命名）')} <span class="tag">${esc(c.emp)}</span>${c.role==='pump'?' <span class="tag">加油員</span>':''}${c.death?' <span class="tag x">身故</span>':c.dis?' <span class="tag x">失能</span>':''}${c.closed?' <span class="tag">已結案</span>':''}</div>
+    <div class="note">${esc(c.unit)}｜事故 ${esc(c.acc)}｜${esc(c.type||'未填事故類型')}</div>
+    <div class="note">${e.next?`下一個期限：<span class="due ${dueCls(e.next.due.d)}">${dueTxt(e.next.due.d)}</span> ${esc(e.next.i.name)}`:'沒有待送件的期限項目'}</div></div>
+    <div class="r"><b class="nw">${money(e.est)}</b><div class="note">${e.done}/${e.total} 項入帳</div></div>
+    <div class="bar"><i style="width:${e.total?e.done/e.total*100:0}%"></i></div></button>`}).join('')
+    :`<div class="empty">${cases.length?'沒有符合條件的案件。':'還沒有案件。按「新增案件」開始。'}</div>`;
+}
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){sel=o.dataset.open;store.set('wc2.sel',sel);location.hash='case';if(location.hash==='#case')route()}});
+['#f-all','#fs'].forEach(s=>$(s).addEventListener('change',renderCases));$('#q').addEventListener('input',renderCases);
+$('#new').addEventListener('click',()=>{const c=blank();c.name='';cases.unshift(c);save();sel=c.id;store.set('wc2.sel',sel);location.hash='case';route();setTimeout(()=>$('#k-name')?.focus(),50)});
+
+/* 案件內容 */
+const F=[['name','同仁姓名'],['emp','工號'],['unit','單位']];
+function caseForm(c){
+  const v=k=>esc(c[k]??'');
+  return `<form id="cf" onsubmit="return false">
+  <fieldset><legend>同仁資料</legend>
+  <div class="row3">${F.map(([k,l])=>`<label>${l}<input id="k-${k}" data-k="${k}" value="${v(k)}"></label>`).join('')}</div>
+  <div class="row"><label>身分<select data-k="role"><option value="general"${c.role==='general'?' selected':''}>一般同仁</option><option value="pump"${c.role==='pump'?' selected':''}>加油員</option></select></label>
+  <label>到職日<input type="date" data-k="hire" value="${v('hire')}"></label></div>
+  </fieldset>
+  <fieldset><legend>事故</legend>
+  <div class="row"><label>事故日期<input type="date" data-k="acc" value="${v('acc')}"></label><label>復工日（未復工留空）<input type="date" data-k="ret" value="${v('ret')}"></label></div>
+  <label>事故類型與經過<input data-k="type" value="${v('type')}" placeholder="例：裝卸貨物時被壓傷、通勤途中車禍"></label>
+  <div class="sev"><label><input type="checkbox" data-k="hosp"${c.hosp?' checked':''}>住院</label><label><input type="checkbox" data-k="dis"${c.dis?' checked':''}>永久失能</label><label><input type="checkbox" data-k="death"${c.death?' checked':''}>身故</label><label><input type="checkbox" data-k="major"${c.major?' checked':''}>健保重大傷病</label></div>
+  <div class="row sub-f" data-show="hosp"${c.hosp?'':' hidden'}><label>入院日<input type="date" data-k="admit" value="${v('admit')}"></label><label>出院日<input type="date" data-k="out" value="${v('out')}"></label></div>
+  <div class="sub-f" data-show="dis"${c.dis?'':' hidden'}><label>失能診斷日<input type="date" data-k="disd" value="${v('disd')}"></label></div>
+  <div class="row sub-f" data-show="death"${c.death?'':' hidden'}><label>死亡日期<input type="date" data-k="dth" value="${v('dth')}"></label><label>出殯日<input type="date" data-k="fun" value="${v('fun')}"></label></div>
+  <div class="sub-f" data-show="major"${c.major?'':' hidden'}><label>重大傷病實際醫藥費（扣除應扣金額後，元）<input type="number" inputmode="numeric" min="0" data-k="majorFee" value="${v('majorFee')}"></label></div>
+  </fieldset>
+  <fieldset><legend>金額</legend>
+  <div class="row"><label>平均月投保薪資（元）<input type="number" inputmode="numeric" min="0" data-k="ins" value="${v('ins')}" placeholder="事故前 6 個月平均"></label><label>原領月工資（元）<input type="number" inputmode="numeric" min="0" data-k="wage" value="${v('wage')}"></label></div>
+  <div class="row"><label>自費醫療費（元）<input type="number" inputmode="numeric" min="0" data-k="selfPay" value="${v('selfPay')}" placeholder="健保未給付部分"></label><label>已付健保部分負擔（元）<input type="number" inputmode="numeric" min="0" data-k="copay" value="${v('copay')}" placeholder="有用職災門診單應為 0"></label></div>
+  </fieldset>
+  <label>承辦備註<textarea data-k="desc" rows="3">${v('desc')}</textarea></label>
+  <div class="acts"><button type="button" class="ghost" id="c-close">${c.closed?'重新開啟案件':'結案'}</button><button type="button" class="ghost" id="c-del">刪除案件</button></div>
+  </form>`;
+}
+function renderCase(){
+  const c=cases.find(x=>x.id===sel);
+  if(!c){$('#cw').innerHTML=`<div class="empty">請先在「案件總覽」點選一個案件，或新增案件。<div style="margin-top:12px"><a href="#cases">回到案件總覽</a></div></div>`;return}
+  $('#cw').innerHTML=`<div class="acts" style="justify-content:space-between;margin-bottom:14px"><div><a href="#cases" class="note">← 案件總覽</a><h2 id="c-title">${esc(c.name||'新案件')}</h2></div><a href="#print" class="btnl">申請摘要／列印</a></div>
+  <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)"><div>${caseForm(c)}</div><div id="res"></div></div>`;
+  renderRes(c);
+}
+const STS=['待辦','送件','核准','入帳','不申請'];
+function renderRes(c){
+  const e=evalCase(c),x=e.x;
+  const docs=[];const seen={};
+  e.list.filter(r=>!r.na&&r.status!=='不申請').forEach(r=>r.i.docs.forEach(d=>{seen[d]=seen[d]||[];seen[d].push(R.S[r.i.src].short)}));
+  for(const d in seen)docs.push([d,[...new Set(seen[d])]]);
+  const dx=docs.filter(([d])=>/診斷/.test(d)).reduce((t,[,s])=>t+s.length,0);
+  const done=docs.filter(([d])=>c.docs[d]).length;
+  $('#res').innerHTML=`<div class="sum"><div class="note" style="color:#c9c6bd">估算可領合計（不含待補保額、待核定項目）</div><div class="big">${money(e.est)}</div>
+  <div class="sp"><div>已入帳<b>${money(e.paid)}</b></div><div>不能工作<b>${x.days} 天${x.ongoing?'（持續中）':''}</b></div><div>住院<b>${x.hospDays} 天</b></div><div>年資<b>${x.tenureM>=999?'未填':Math.floor(x.tenureM/12)+' 年 '+x.tenureM%12+' 月'}</b></div></div></div>
+  ${Object.keys(R.S).map(s=>{const rs=e.list.filter(r=>r.i.src===s);if(!rs.length)return '';
+    const sub=rs.filter(r=>!r.na&&r.status!=='不申請').reduce((t,r)=>t+(typeof r.amt==='number'?r.amt:0),0);
+    return `<div class="src ${s}"><span>${esc(R.S[s].name)}</span><span class="nw">${money(sub)}</span></div>`+rs.map(r=>`<div class="it ${s}${r.na||r.status==='不申請'?' na':''}">
+    <div class="h"><b>${esc(r.i.name)}</b><span class="a">${typeof r.amt==='number'?money(r.amt):'<span class="note">'+esc(r.amt)+'</span>'}</span></div>
+    ${r.na?`<div class="note">⚠ ${esc(r.na)}</div>`:''}${r.note?`<div class="note">${esc(r.note)}</div>`:''}
+    <div class="note">期限：${r.due.d?`<span class="due ${r.status==='待辦'?dueCls(r.due.d):''}">${dueTxt(r.due.d)}</span>　`:''}${esc(r.due.t)}</div>
+    <div class="ctl"><select data-st="${r.i.id}" aria-label="${esc(r.i.name)} 進度">${STS.map(t=>`<option${r.status===t?' selected':''}>${t}</option>`).join('')}${r.na?`<option${r.status==='不適用'?' selected':''}>不適用</option>`:''}</select>
+    <input type="date" data-sd="${r.i.id}" value="${esc(r.st.date||'')}" aria-label="辦理日期"><input type="number" inputmode="numeric" data-sa="${r.i.id}" value="${esc(r.st.amt??'')}" placeholder="核定金額" aria-label="核定金額"></div></div>`).join('')}).join('')}
+  <h3 style="margin-top:22px">申請文件（${done}/${docs.length}）</h3>
+  ${dx?`<p class="note">診斷證明書類文件共用於 ${dx} 處申請，建議一次申請足夠正本。</p>`:''}
+  <ul class="chk">${docs.map(([d,s])=>`<li><label><input type="checkbox" data-doc="${esc(d)}"${c.docs[d]?' checked':''}><div>${esc(d)}<small>${esc(s.join('、'))}</small></div></label></li>`).join('')}</ul>`;
+}
+$('#cw').addEventListener('input',e=>{const c=cases.find(x=>x.id===sel);if(!c)return;const t=e.target;
+  if(t.dataset.k){const k=t.dataset.k;c[k]=t.type==='checkbox'?t.checked:t.value;
+    if(t.type==='checkbox'){const s=document.querySelector(`.sub-f[data-show="${k}"]`);if(s)s.hidden=!t.checked}
+    if(k==='name')$('#c-title').textContent=t.value||'新案件';save();if(t.type!=='date'||t.value)renderRes(c);return}
+  const id=t.dataset.st||t.dataset.sd||t.dataset.sa;if(id){c.st[id]=c.st[id]||{};
+    if(t.dataset.st){c.st[id].s=t.value;if(!c.st[id].date&&t.value!=='待辦'&&t.value!=='不申請')c.st[id].date=fd(today())}
+    if(t.dataset.sd)c.st[id].date=t.value;if(t.dataset.sa)c.st[id].amt=t.value;save();if(!t.dataset.sa)renderRes(c);return}
+  if(t.dataset.doc!=null){c.docs[t.dataset.doc]=t.checked;save();renderRes(c)}});
+$('#cw').addEventListener('change',e=>{if(e.target.dataset.sa){const c=cases.find(x=>x.id===sel);if(c)renderRes(c)}});
+$('#cw').addEventListener('click',e=>{const c=cases.find(x=>x.id===sel);if(!c)return;
+  if(e.target.id==='c-close'){c.closed=!c.closed;save();renderCase();toast(c.closed?'已結案':'已重新開啟')}
+  if(e.target.id==='c-del'){const k=cases.indexOf(c);cases.splice(k,1);save();location.hash='cases';route();
+    toast(`已刪除「${c.name||'未命名'}」`,()=>{cases.splice(k,0,c);save();route()})}});
+
+/* 規則一覽 */
+function renderRules(){
+  $('#rv').textContent=`規則版本：${R.version}。規則寫在 rules.js，辦法修訂時改那個檔案即可。`;
+  const W={'g-med':'所有職災','g-sick':'不能工作超過 3 天','g-dis':'永久失能','g-death':'身故','e-wage':'不能工作期間','e-death':'身故','w-disab':'永久失能','w-major':'健保重大傷病','w-med':'住院且有付部分負擔','w-family':'無薪病假（職災通常不適用）','w-dduty':'因公身故','w-djob':'在職身故','w-fun':'身故','p-med':'有自費醫療費','p-day':'住院','p-dis':'永久失能','p-death':'身故'};
+  const A={'g-sick':'前 2 個月 100%，之後 70% 月投保薪資','e-wage':'原領工資 − 傷病給付','g-death':'5 個月月投保薪資＋遺屬給付','e-death':'45 個月平均工資（可抵充）','w-disab':'10,000','w-major':'≥40 萬補 10 萬，否則 1/4','w-med':'健保部分負擔，年上限 3 萬','w-dduty':'100,000','w-djob':'30,000','w-fun':'5,000','p-med':`上限 ${R.CFG.grpMedCap.toLocaleString()}／次`,'p-day':`${R.CFG.grpDaily.toLocaleString()}／日，最多 ${R.CFG.grpDailyMax} 日`,'p-dis':R.CFG.grpDisab?R.CFG.grpDisab.toLocaleString():'保額待補','p-death':R.CFG.grpDeath?R.CFG.grpDeath.toLocaleString():'保額待補','g-med':'免部分負擔','g-dis':'依等級','w-family':'—'};
+  const T={'g-med':'核退 6 個月','g-sick':'5 年','g-dis':'5 年','g-death':'5 年','w-disab':'出院後 1 個月','w-major':'出院後 3 個月','w-med':'出院後 3 個月','w-fun':'出殯後 1 個月','w-dduty':'事後補件','w-djob':'事後補件','p-med':'2 年','p-day':'2 年','p-dis':'2 年','p-death':'2 年','e-wage':'依發薪','e-death':'3 日／15 日','w-family':'—'};
+  $('#rtab tbody').innerHTML=R.ITEMS.map(i=>`<tr><td class="${i.src} nw"><span class="dot"></span>${esc(R.S[i.src].short)}</td><td><b>${esc(i.name)}</b></td><td>${esc(W[i.id]||'')}</td><td>${esc(A[i.id]||'')}</td><td class="nw">${esc(T[i.id]||'')}</td><td class="note">${esc(i.docs.join('、'))}</td></tr>`).join('');
+}
+
+/* 設定與備份 */
+function renderSet(){const s=store.get('wc2.set',{});for(const k in SET_KEYS)$(SET_KEYS[k]).value=s[k]??(DEF[k]??'');
+  $('#b-info').textContent=`目前 ${cases.length} 個案件（進行中 ${cases.filter(c=>!c.closed).length}）。`}
+$('#s-save').addEventListener('click',()=>{const s={};for(const k in SET_KEYS)s[k]=$(SET_KEYS[k]).value;store.set('wc2.set',s);applySet();toast('保額已儲存，案件金額已更新')});
+async function copy(text,label){try{await navigator.clipboard.writeText(text);toast(label+'已複製')}catch(e){$('#b-box').value=text;$('#b-box').select();toast('無法直接複製，已放進下方文字框，請手動複製')}}
+$('#b-copy').addEventListener('click',()=>copy(JSON.stringify({app:'wc2',at:fd(today()),set:store.get('wc2.set',{}),cases}),'備份'));
+$('#b-csv').addEventListener('click',()=>{const h=['姓名','工號','單位','身分','事故日','事故類型','住院天數','不能工作天數','估算合計','已入帳','入帳項目','下一個期限','期限項目','狀態'];
+  const q=v=>String(v??'').replace(/\t|\n/g,' ');
+  const rows=cases.map(c=>{const e=evalCase(c);return [c.name,c.emp,c.unit,c.role==='pump'?'加油員':'一般',c.acc,c.type,e.x.hospDays,e.x.days,Math.round(e.est),Math.round(e.paid),`${e.done}/${e.total}`,e.next?fd(e.next.due.d):'',e.next?e.next.i.name:'',c.closed?'已結案':'進行中'].map(q).join('\t')});
+  copy([h.join('\t'),...rows].join('\n'),'案件總表')});
+$('#b-imp').addEventListener('click',()=>{try{const o=JSON.parse($('#b-box').value);const arr=Array.isArray(o)?o:o.cases;if(!Array.isArray(arr))throw 0;
+  const prev=cases;cases=arr.filter(c=>c&&c.id).map(c=>Object.assign(blank(),c,{st:c.st||{},docs:c.docs||{}}));
+  if(o.set)store.set('wc2.set',o.set);applySet();save();renderSet();$('#b-box').value='';
+  toast(`已匯入 ${cases.length} 個案件`,()=>{cases=prev;save();renderSet()})}catch(e){toast('格式不正確，請貼上完整的 JSON 備份')}});
+
+/* 申請摘要 */
+const amtS=a=>typeof a==='number'?money(a):String(a);
+function renderPrint(){
+  const c=cases.find(x=>x.id===sel);
+  if(!c){$('#pv').innerHTML='<p>請先選擇案件。</p>';return}
+  const e=evalCase(c),x=e.x;const sev=[c.hosp&&'住院',c.dis&&'永久失能',c.death&&'身故',c.major&&'健保重大傷病'].filter(Boolean).join('、')||'門診';
+  const rows=Object.keys(R.S).map(s=>{const rs=e.list.filter(r=>r.i.src===s);if(!rs.length)return '';
+    return `<tr class="gh"><td colspan="5">${esc(R.S[s].name)}</td></tr>`+rs.map(r=>`<tr><td><b>${esc(r.i.name)}</b>${r.na?`<br><small>⚠ ${esc(r.na)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</td><td class="nw">${esc(amtS(r.amt))}</td><td>${r.due.d?`<b class="nw">${sd(r.due.d)}</b><br>`:''}<small>${esc(r.due.t)}</small></td><td class="nw">${esc(r.status)}${r.st.date?`<br><small>${esc(r.st.date)}</small>`:''}</td><td class="nw">${r.st.amt?money(+r.st.amt):''}</td></tr>`).join('')}).join('');
+  const docs={};e.list.filter(r=>!r.na&&r.status!=='不申請').forEach(r=>r.i.docs.forEach(d=>{(docs[d]=docs[d]||new Set).add(R.S[r.i.src].short)}));
+  $('#pv').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h2>職業災害補償申請摘要</h2><span style="font-size:12px">製表日 ${sd(today())}</span></div>
+  <div class="meta"><div>同仁<b>${esc(c.name)}</b></div><div>工號／單位<b>${esc(c.emp)}　${esc(c.unit)}</b></div><div>身分／到職日<b>${c.role==='pump'?'加油員':'一般同仁'}　${esc(c.hire)}</b></div>
+  <div>事故日期<b>${esc(c.acc)}</b></div><div>情形<b>${esc(sev)}</b></div><div>住院<b>${c.hosp?`${esc(c.admit)} ～ ${esc(c.out)}（${x.hospDays} 天）`:'無'}</b></div>
+  <div style="grid-column:1/-1">事故經過<b>${esc(c.type||'—')}</b></div>
+  <div>不能工作<b>${x.days} 天${x.ongoing?'（持續中）':''}</b></div><div>月投保薪資／原領工資<b>${money(+c.ins||0)}／${money(+c.wage||0)}</b></div><div>估算合計／已入帳<b>${money(e.est)}／${money(e.paid)}</b></div></div>
+  <h3>可申請項目與期限</h3>
+  <table><thead><tr><th>項目</th><th>估算金額</th><th>截止日</th><th>進度</th><th>核定金額</th></tr></thead><tbody>${rows}</tbody></table>
+  <h3>應備文件</h3><ul class="docs">${Object.entries(docs).map(([d,s])=>`<li>${c.docs[d]?'☑':'☐'} ${esc(d)}（${esc([...s].join('、'))}）</li>`).join('')}</ul>
+  ${c.desc?`<h3>承辦備註</h3><p style="white-space:pre-wrap;margin:0">${esc(c.desc)}</p>`:''}
+  <div class="sign"><div>承辦人</div><div>單位主管</div><div>人資／福委會</div><div>同仁或家屬確認</div></div>
+  <p class="fine">金額為依現行規定之估算，實際以勞保局、福委會、保險公司核定為準。依據：災保法、勞基法第 59 條、H2G002 同仁福利優惠實施辦法（A2 版）、新光產險團體傷害保險。</p>`;
+  $('#p-hint').textContent=window.top!==window?'在 claude.ai 預覽中無法直接列印；部署後的 App 可列印，或先用「複製摘要文字」。':'列印對話框中選「另存為 PDF」即可存檔。';
+}
+function printText(){
+  const c=cases.find(x=>x.id===sel);if(!c)return '';const e=evalCase(c);
+  const L=[`【職業災害補償申請摘要】製表日 ${sd(today())}`,`同仁：${c.name}（${c.emp}，${c.unit}）`,`事故日期：${c.acc}　${c.type||''}`,`估算合計：${money(e.est)}　已入帳：${money(e.paid)}`,''];
+  Object.keys(R.S).forEach(s=>{const rs=e.list.filter(r=>r.i.src===s&&!r.na&&r.status!=='不申請');if(!rs.length)return;L.push('■ '+R.S[s].name);
+    rs.forEach(r=>L.push(`・${r.i.name}：${amtS(r.amt)}｜${r.due.d?'截止 '+sd(r.due.d):r.due.t}｜${r.status}`))});
+  return L.join('\n');
+}
+$('#p-print').addEventListener('click',()=>{try{window.print()}catch(e){toast('此環境無法列印，請改用部署後的 App')}});
+$('#p-copy').addEventListener('click',()=>copy(printText(),'摘要文字'));
+
+/* 安裝與離線 */
+let bip=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('#inst').hidden=false});
+$('#inst').addEventListener('click',async()=>{if(!bip)return;bip.prompt();try{await bip.userChoice}catch(e){}bip=null;$('#inst').hidden=true});
+addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('已安裝到這台裝置')});
+const net=()=>{if(!navigator.onLine)$('#net').textContent='離線中｜資料仍可正常使用'};addEventListener('offline',net);addEventListener('online',()=>$('#net').textContent='職安承辦用｜勞保局・雇主・福委會・團保');net();
+
+/* 路由 */
+const VIEWS=['cases','case','print','rules','settings'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cases';
+  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+  document.querySelectorAll('#nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(v==='cases')renderCases();if(v==='case')renderCase();if(v==='print')renderPrint();if(v==='rules')renderRules();if(v==='settings')renderSet()}
+addEventListener('hashchange',route);
+applySet();route();
+try{if('serviceWorker' in navigator&&window.top===window&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
