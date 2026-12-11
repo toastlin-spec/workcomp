@@ -155,6 +155,16 @@ dialog#wiz::backdrop{background:rgba(10,12,16,.55)}
 .wz-o button b{display:block;font-weight:700}
 .wz-r{border-left:6px solid var(--yel);padding:4px 0 4px 14px;margin:6px 0 14px}
 .wz-p{font-size:13px;color:var(--mute);margin-bottom:10px}
+/* 密碼鎖 */
+body.locked header nav,body.locked main,body.locked footer,body.locked #lk-btn{display:none!important}
+.lock{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:32px 16px}
+.lock[hidden]{display:none}
+.lk{width:min(420px,100%);background:var(--panel);border-radius:18px;padding:26px 24px}
+.lk h2{margin:0 0 6px}.lk .err{color:var(--red);font-size:14px;min-height:1.4em;margin:6px 0}
+.lk .pw{display:flex;gap:8px;align-items:end}.lk .pw label{flex:1;margin:0}
+.lk .show{min-height:42px;padding:6px 10px;font-size:13px}
+.lk details{margin-top:16px;font-size:14px}.lk summary{cursor:pointer;color:var(--mute);min-height:32px}
+.strength{height:6px;border-radius:3px;background:var(--rule);overflow:hidden;margin:-4px 0 10px}.strength i{display:block;height:100%;width:0;transition:width .2s}
 footer{padding:16px max(4vw,16px) 36px;font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
 footer a{color:inherit}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--blk);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;gap:10px;align-items:center;z-index:9}
@@ -167,10 +177,11 @@ footer a{color:inherit}
 <body>
 <div class="hz"></div>
 <header><div class="in">
-<div class="top"><h1>傷病補助<b>案件管理</b></h1><span class="acts"><span class="sub" id="net">職災・非職災・家屬｜勞保局・雇主・福委會・團保</span><button class="sm" id="inst" hidden>安裝 App</button></span></div>
+<div class="top"><h1>傷病補助<b>案件管理</b></h1><span class="acts"><span class="sub" id="net">職災・非職災・家屬｜勞保局・雇主・福委會・團保</span><button class="sm" id="inst" hidden>安裝 App</button><button class="sm ghost" id="lk-btn" style="color:#fff;border-color:#555" title="鎖定（需重新輸入密碼）">🔒 鎖定</button></span></div>
 <nav id="nav"><a href="#cases">案件總覽</a><a href="#case">案件內容</a><a href="#rules">規則一覽</a><a href="#settings">設定與備份</a></nav>
 </div></header>
 
+<div class="lock" id="lock" hidden><div class="lk" id="lk"></div></div>
 <main>
 <section id="v-cases" class="band"><div class="wrap">
 <details class="guide" id="guide">
@@ -251,8 +262,16 @@ footer a{color:inherit}
 </form>
 </div>
 <div>
-<h2>備份與匯出</h2>
-<p class="lead">案件資料只存在這台電腦的瀏覽器裡，不會上傳。請定期複製備份，貼到公司內部文件保存；換電腦時再貼上匯入。</p>
+<h2>密碼與安全</h2>
+<p class="lead">案件資料以密碼加密後才存入這台裝置（AES-256）。忘記密碼無法復原，請務必定期備份。</p>
+<form id="pf" onsubmit="return false">
+<label>目前密碼<input id="p-old" type="password" autocomplete="current-password"></label>
+<div class="row"><label>新密碼（至少 6 字）<input id="p-new" type="password" autocomplete="new-password"></label><label>再輸入一次<input id="p-new2" type="password" autocomplete="new-password"></label></div>
+<div class="acts"><button type="button" class="dk" id="p-save">修改密碼</button>
+<label style="margin:0;display:flex;gap:8px;align-items:center">閒置自動鎖定<select id="p-idle" style="width:auto;margin:0"><option value="5">5 分鐘</option><option value="15">15 分鐘</option><option value="30">30 分鐘</option><option value="60">60 分鐘</option><option value="0">不自動鎖定</option></select></label></div>
+</form>
+<h2 style="margin-top:28px">備份與匯出</h2>
+<p class="lead">案件資料只存在這台裝置的瀏覽器裡（已加密），不會上傳。請定期複製備份，貼到公司內部文件保存；換電腦時再貼上匯入。<b>注意：複製出的備份是未加密的文字，請存放在有權限控管的位置。</b></p>
 <div class="acts"><button class="dk" id="b-copy">複製完整備份（JSON）</button><button class="ghost" id="b-csv">複製案件總表（可貼到 Excel）</button></div>
 <textarea id="b-box" rows="5" placeholder="匯入：把先前複製的 JSON 備份貼在這裡" style="margin-top:14px"></textarea>
 <div class="acts" style="margin-top:8px"><button class="ghost" id="b-imp">匯入並取代目前資料</button></div>
@@ -294,15 +313,73 @@ const DEF={grpMedCap:R.CFG.grpMedCap,grpDaily:R.CFG.grpDaily,grpDailyMax:R.CFG.g
 
 /* 案件資料 */
 const blank=()=>({id:'c'+Date.now().toString(36),kind:'occ',who:'self',rel:'spouse',fam:'',insY:'',name:'',emp:'',unit:'',role:'general',hire:'',acc:fd(today()),type:'',desc:'',hosp:false,admit:'',out:'',ret:'',dis:false,disd:'',death:false,dth:'',fun:'',ins:'',wage:'',copay:0,selfPay:0,major:false,majorFee:0,st:{},docs:{},closed:false,created:fd(today())});
-let cases=store.get('wc2.cases',null);
-if(!cases){const t=today(),a=addD(t,-40);cases=[
+let cases=[];
+const demo=()=>{const t=today(),a=addD(t,-40);return [
   Object.assign(blank(),{id:'demo1',name:'範例：陳○○',emp:'A0123',unit:'桃園廠 運務課',hire:'2019-03-01',acc:fd(a),type:'裝卸貨物時遭貨物壓傷左腳',hosp:true,admit:fd(a),out:fd(addD(a,8)),ret:fd(addD(a,52)),ins:'45800',wage:'52000',selfPay:18600,st:{'g-sick':{s:'送件',date:fd(addD(a,20))}}}),
   Object.assign(blank(),{id:'demo2',name:'範例：林○○',emp:'P0456',unit:'台中站 加油站',role:'pump',hire:fd(addM(t,-8)),acc:fd(addD(t,-10)),type:'上班途中機車事故（通勤災害）',ins:'31800',wage:'31800',copay:620,selfPay:3200}),
-  Object.assign(blank(),{id:'demo3',kind:'ill',name:'範例：張○○',emp:'A0789',unit:'新竹廠 倉儲課',hire:'2015-06-01',insY:'11',acc:fd(addD(t,-75)),type:'急性闌尾炎併發腹膜炎住院',hosp:true,admit:fd(addD(t,-75)),out:fd(addD(t,-62)),ret:fd(addD(t,-5)),ins:'45800',wage:'48000',copay:3850})];
-  store.set('wc2.cases',cases)}
-cases=cases.map(c=>Object.assign(blank(),c));
-const save=()=>store.set('wc2.cases',cases);
+  Object.assign(blank(),{id:'demo3',kind:'ill',name:'範例：張○○',emp:'A0789',unit:'新竹廠 倉儲課',hire:'2015-06-01',insY:'11',acc:fd(addD(t,-75)),type:'急性闌尾炎併發腹膜炎住院',hosp:true,admit:fd(addD(t,-75)),out:fd(addD(t,-62)),ret:fd(addD(t,-5)),ins:'45800',wage:'48000',copay:3850})]};
+
+/* 加密保存：PBKDF2(SHA-256, 31 萬次) → AES-256-GCM；金鑰只在記憶體，鎖定或關閉即消失 */
+const TE=new TextEncoder(),TD=new TextDecoder(),ITER=310000;
+const b64=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const ub=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
+let KEY=null,SALT=null,ptimer;
+async function derive(pw,salt,iter){const base=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter||ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function persist(){if(!KEY)return;clearTimeout(ptimer);const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,TE.encode(JSON.stringify({cases})));
+  store.set('wc2.vault',{v:1,iter:ITER,salt:b64(SALT),iv:b64(iv),ct:b64(ct)})}
+const save=()=>{if(!KEY)return;clearTimeout(ptimer);ptimer=setTimeout(persist,250)};
+addEventListener('visibilitychange',()=>{if(document.hidden)persist()});addEventListener('pagehide',()=>persist());
 let sel=store.get('wc2.sel',null);
+
+/* 鎖定畫面 */
+const vault=()=>store.get('wc2.vault',null);
+let fails=0,waitUntil=0;
+function lockUI(mode){
+  document.body.classList.add('locked');$('#lock').hidden=false;
+  const setup=mode==='setup',hasOld=!!store.get('wc2.cases',null);
+  $('#lk').innerHTML=setup?`<h2>設定密碼</h2><p class="note">第一次使用，請設定開啟本 App 的密碼。案件資料會以此密碼加密保存在這台裝置。${hasOld?'<br><b>偵測到既有案件，設定後會自動加密。</b>':''}</p>
+    <form id="lkf"><input type="text" autocomplete="username" value="承辦人" hidden>
+    <label>新密碼（至少 6 字）<input id="lk-p" type="password" autocomplete="new-password" required></label><div class="strength"><i id="lk-s"></i></div>
+    <label>再輸入一次<input id="lk-p2" type="password" autocomplete="new-password" required></label>
+    <div class="err" id="lk-e" role="alert"></div><button style="width:100%">設定並進入</button></form>
+    <p class="note" style="margin-top:12px">忘記密碼將無法復原資料，請把密碼交由主管或依公司規定保管。</p>`
+  :`<h2>🔒 請輸入密碼</h2><p class="note">傷病補助案件管理已鎖定。</p>
+    <form id="lkf"><input type="text" autocomplete="username" value="承辦人" hidden>
+    <div class="pw"><label>密碼<input id="lk-p" type="password" autocomplete="current-password" required></label><button type="button" class="ghost show" id="lk-v">顯示</button></div>
+    <div class="err" id="lk-e" role="alert"></div><button style="width:100%" id="lk-go">解鎖</button></form>
+    <details><summary>忘記密碼？</summary><p>密碼無法找回。若有先前複製的備份，可清除後設定新密碼，再到「設定與備份」匯入。</p>
+    <label>輸入「清除全部資料」以確認<input id="lk-c" autocomplete="off"></label><button type="button" class="ghost" id="lk-reset">清除資料並重設密碼</button></details>`;
+  const f=$('#lkf'),e=$('#lk-e');setTimeout(()=>$('#lk-p').focus(),30);
+  if(setup){$('#lk-p').addEventListener('input',ev=>{const v=ev.target.value,sc=Math.min(4,(v.length>=6)+(v.length>=10)+/[A-Za-z]/.test(v)+/\d/.test(v)+/[^A-Za-z0-9]/.test(v)-1);
+      const i=$('#lk-s');i.style.width=Math.max(0,sc)*25+'%';i.style.background=['var(--red)','var(--red)','var(--yel)','var(--ok)','var(--ok)'][Math.max(0,sc)]});
+    f.onsubmit=async ev=>{ev.preventDefault();const p=$('#lk-p').value,p2=$('#lk-p2').value;
+      if(p.length<6)return e.textContent='密碼至少 6 個字元';if(p!==p2)return e.textContent='兩次輸入不一致';
+      e.textContent='加密中…';SALT=crypto.getRandomValues(new Uint8Array(16));KEY=await derive(p,SALT);
+      const old=store.get('wc2.cases',null);cases=(old||demo()).map(c=>Object.assign(blank(),c));
+      await persist();try{localStorage.removeItem('wc2.cases')}catch(x){}enter();toast(old?'密碼已設定，既有案件已加密':'密碼已設定')};
+  }else{
+    $('#lk-v').onclick=()=>{const i=$('#lk-p');i.type=i.type==='password'?'text':'password';$('#lk-v').textContent=i.type==='password'?'顯示':'隱藏'};
+    f.onsubmit=async ev=>{ev.preventDefault();if(Date.now()<waitUntil)return e.textContent=`嘗試太多次，請 ${Math.ceil((waitUntil-Date.now())/1000)} 秒後再試`;
+      const vt=vault();e.textContent='驗證中…';$('#lk-go').disabled=true;
+      try{SALT=ub(vt.salt);const k=await derive($('#lk-p').value,SALT,vt.iter);
+        const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(vt.iv)},k,ub(vt.ct));
+        KEY=k;fails=0;cases=(JSON.parse(TD.decode(pt)).cases||[]).map(c=>Object.assign(blank(),c));enter();
+      }catch(x){fails++;if(fails>=5){waitUntil=Date.now()+30000;fails=0}e.textContent=fails?`密碼錯誤（${fails}/5）`:'密碼錯誤次數過多，請 30 秒後再試';$('#lk-p').select()}
+      const g=$('#lk-go');if(g)g.disabled=false};
+    $('#lk-reset').onclick=()=>{if($('#lk-c').value.trim()!=='清除全部資料')return e.textContent='請輸入「清除全部資料」';
+      try{localStorage.removeItem('wc2.vault');localStorage.removeItem('wc2.cases')}catch(x){}KEY=null;cases=[];lockUI('setup')};
+  }
+}
+function enter(){document.body.classList.remove('locked');$('#lock').hidden=true;$('#lk').innerHTML='';touch();route()}
+async function lockNow(){await persist();location.reload()}
+let lastAct=Date.now();const touch=()=>{lastAct=Date.now()};
+['pointerdown','keydown','scroll'].forEach(t=>addEventListener(t,touch,{passive:true}));
+setInterval(()=>{const m=+store.get('wc2.idle',15);if(KEY&&m&&Date.now()-lastAct>m*60000)lockNow()},20000);
+function boot(){
+  if(!(window.crypto&&crypto.subtle)){document.body.classList.add('locked');$('#lock').hidden=false;$('#lk').innerHTML='<h2>無法啟用加密</h2><p>請用 HTTPS 網址開啟本 App（例如 GitHub Pages 網址），或改用 Chrome、Edge、Safari 最新版。</p>';return}
+  lockUI(vault()?'unlock':'setup')}
 
 /* 計算 */
 function ctx(c){
@@ -553,12 +630,18 @@ const net=()=>{if(!navigator.onLine)$('#net').textContent='離線中｜資料仍
 
 /* 路由 */
 const VIEWS=['cases','case','print','rules','settings'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cases';
+function route(){if(!KEY)return;const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'cases';
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
   document.querySelectorAll('#nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(v==='cases')renderCases();if(v==='case')renderCase();if(v==='print')renderPrint();if(v==='rules')renderRules();if(v==='settings')renderSet()}
 addEventListener('hashchange',route);
-applySet();route();
+$('#lk-btn').addEventListener('click',lockNow);
+$('#p-idle').value=String(store.get('wc2.idle',15));$('#p-idle').addEventListener('change',e=>{store.set('wc2.idle',+e.target.value);toast('已更新自動鎖定時間')});
+$('#p-save').addEventListener('click',async()=>{const o=$('#p-old').value,n=$('#p-new').value,n2=$('#p-new2').value,vt=vault();
+  if(n.length<6)return toast('新密碼至少 6 個字元');if(n!==n2)return toast('新密碼兩次輸入不一致');
+  try{const k=await derive(o,ub(vt.salt),vt.iter);await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(vt.iv)},k,ub(vt.ct))}catch(x){return toast('目前密碼錯誤')}
+  SALT=crypto.getRandomValues(new Uint8Array(16));KEY=await derive(n,SALT);await persist();$('#pf').reset();$('#p-idle').value=String(store.get('wc2.idle',15));toast('密碼已修改')});
+applySet();boot();
 try{if('serviceWorker' in navigator&&window.top===window&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
