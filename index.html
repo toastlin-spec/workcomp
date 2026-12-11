@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>職災案件管理</title>
+<title>傷病補助案件管理</title>
 <meta name="claude:search" content="職安承辦人用的傷病補助案件管理 App：每個案件可選職業災害、非職災意外、非職災疾病或家屬事件，自動列出勞保局給付、雇主補償與病假工資、福委會補助與團體傷害保險可申請項目、估算金額與實際截止日。可追蹤送件、核准、入帳進度與申請文件，並列印申請摘要。類似理賠進度看板、福利補助試算、PWA 工具。">
 <meta name="theme-color" content="#16181d">
 <link rel="manifest" href="manifest.json">
@@ -123,6 +123,38 @@ input,select,textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;mi
 #inst[hidden]{display:none}
 .btnl{display:inline-flex;align-items:center;min-height:44px;padding:9px 16px;border-radius:10px;background:var(--blk);color:#fff;font-weight:700;text-decoration:none}
 :root[data-theme=dark] .btnl,.btnl{outline-offset:2px}
+/* 分類指引 */
+.guide{background:var(--panel);border-radius:16px;margin-bottom:24px}
+.guide>summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px}
+.guide>summary::-webkit-details-marker{display:none}
+.guide>summary h2{font-size:20px;margin:0}
+.guide>summary .tg::after{content:'展開 ▾';font-size:13px;color:var(--mute)}.guide[open]>summary .tg::after{content:'收合 ▴'}
+.gbody{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:24px;padding:0 20px 20px}
+@media(max-width:900px){.gbody{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;margin:0;padding:0;counter-reset:q}
+.steps li{position:relative;padding:0 0 14px 44px;counter-increment:q}
+.steps li::before{content:counter(q);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--yel);color:var(--blk);font-weight:900;display:grid;place-items:center}
+.steps li:not(:last-child)::after{content:'';position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--rule)}
+.steps b{display:block}.steps .y{color:var(--ink)}.steps small{display:block;color:var(--mute);font-size:13px}
+.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--rule)}
+.mx th,.mx td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+.mx thead th{font-size:13px;font-weight:700}
+.mx tbody tr:last-child>*{border-bottom:0}
+.mx td.no{color:var(--mute)}
+.mx tbody th{white-space:nowrap}
+/* 分類精靈 */
+dialog#wiz{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog#wiz::backdrop{background:rgba(10,12,16,.55)}
+.wz-h{background:var(--blk);color:#f4f2ec;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wz-h b{font-size:18px}.wz-h button{background:transparent;color:#fff;border:1px solid #555}
+.wz-b{padding:20px}
+.wz-q{font-size:19px;font-weight:900;line-height:1.3;margin:0 0 6px}
+.wz-o{display:grid;gap:8px;margin-top:14px}
+.wz-o button{background:var(--panel);color:var(--ink);text-align:left;font-weight:500;padding:12px 14px;border:1px solid var(--rule)}
+.wz-o button:hover{border-color:var(--ink)}
+.wz-o button b{display:block;font-weight:700}
+.wz-r{border-left:6px solid var(--yel);padding:4px 0 4px 14px;margin:6px 0 14px}
+.wz-p{font-size:13px;color:var(--mute);margin-bottom:10px}
 footer{padding:16px max(4vw,16px) 36px;font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
 footer a{color:inherit}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--blk);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;gap:10px;align-items:center;z-index:9}
@@ -135,12 +167,33 @@ footer a{color:inherit}
 <body>
 <div class="hz"></div>
 <header><div class="in">
-<div class="top"><h1>職災案件<b>管理</b></h1><span class="acts"><span class="sub" id="net">職災・非職災・家屬｜勞保局・雇主・福委會・團保</span><button class="sm" id="inst" hidden>安裝 App</button></span></div>
+<div class="top"><h1>傷病補助<b>案件管理</b></h1><span class="acts"><span class="sub" id="net">職災・非職災・家屬｜勞保局・雇主・福委會・團保</span><button class="sm" id="inst" hidden>安裝 App</button></span></div>
 <nav id="nav"><a href="#cases">案件總覽</a><a href="#case">案件內容</a><a href="#rules">規則一覽</a><a href="#settings">設定與備份</a></nav>
 </div></header>
 
 <main>
 <section id="v-cases" class="band"><div class="wrap">
+<details class="guide" id="guide">
+<summary><h2>先判斷：職災還是非職災？</h2><span class="acts"><span class="tg"></span></span></summary>
+<div class="gbody">
+<div>
+<ol class="steps">
+<li><b>申請對象是誰？</b><small>同仁的配偶、父母、子女、祖父母住院或過世 → <span class="y">家屬事件</span></small></li>
+<li><b>是否因執行職務受傷或罹病？</b><small>工作中、出差、加班、公司指派活動中發生；或經職業醫學科診斷為職業病 → <span class="y">職業災害</span></small></li>
+<li><b>是否在上下班必經途中？</b><small>住處與公司間、合理路線與時間，且無酒駕、無照駕駛、闖紅燈、逆向等違規 → <span class="y">職業災害（通勤災害）</span>；繞路辦私事則否</small></li>
+<li><b>是意外還是疾病？</b><small>外來、突發的事故受傷 → <span class="y">非職災・意外傷害</span>（團保會賠）；生病住院 → <span class="y">非職災・疾病</span>（團保不賠）</small></li>
+</ol>
+<p class="note" style="margin:0 0 12px">不確定是否屬職災時：先請同仁使用職業傷病門診單、以職災申請；勞保局不認定時，再改以普通事故辦理。最終以勞保局審查為準。</p>
+<button id="new2">＋ 用精靈新增案件</button>
+</div>
+<div class="scroll"><table class="mx"><thead><tr><th></th><th>職業災害</th><th>非職災・意外</th><th>非職災・疾病</th><th>家屬事件</th></tr></thead><tbody>
+<tr><th class="gov"><span class="dot"></span>勞保局</th><td>災保：醫療免部分負擔、傷病給付<b>不限住院</b> 100%→70%、失能、死亡</td><td colspan="2">勞保普通事故：傷病補助費<b>限住院</b> 50%、失能、死亡</td><td>家屬死亡喪葬津貼</td></tr>
+<tr><th class="emp"><span class="dot"></span>雇主</th><td>原領工資<b>全額</b>補償、死亡補償 45 個月</td><td colspan="2">病假 30 天內<b>半薪</b>，超過可留職停薪</td><td class="no">—</td></tr>
+<tr><th class="wel"><span class="dot"></span>福委會</th><td>因公殘廢 1 萬、因公死亡 10 萬、重大傷病救助</td><td colspan="2">醫療補助（部分負擔）、家庭扶助、重大傷病救助、在職死亡 3 萬</td><td>家屬醫療補助、重大傷病、奠儀 5 千、配偶慰問金 3 萬</td></tr>
+<tr><th class="grp"><span class="dot"></span>團保</th><td>意外醫療、住院日額、失能、身故</td><td>意外醫療、住院日額、失能、身故</td><td class="no">疾病不賠</td><td class="no">眷屬是否加保待確認</td></tr>
+</tbody></table></div>
+</div>
+</details>
 <div class="kpis" id="kpis"></div>
 <div class="grid2">
 <div>
@@ -210,6 +263,7 @@ footer a{color:inherit}
 </main>
 
 <footer><div class="wrap">依據：勞工職業災害保險及保護法、勞動基準法第 59 條、H2G002 同仁福利優惠實施辦法（A2 版 2021.04.01）、新光產險團體傷害保險定稿摘要。金額為估算，以勞保局、福委會、保險公司核定為準。勞保局專線 0800-078-777。<a href="https://www.bli.gov.tw/">勞保局網站</a></div></footer>
+<dialog id="wiz" aria-labelledby="wz-t"><div class="wz-h"><b id="wz-t">新增案件：判斷類型</b><button class="sm" id="wz-x">關閉</button></div><div class="wz-b" id="wz-b"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -309,7 +363,43 @@ function renderCases(){
 }
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){sel=o.dataset.open;store.set('wc2.sel',sel);location.hash='case';if(location.hash==='#case')route()}});
 ['#f-all','#fs','#fk'].forEach(s=>$(s).addEventListener('change',renderCases));$('#q').addEventListener('input',renderCases);
-$('#new').addEventListener('click',()=>{const c=blank();c.name='';cases.unshift(c);save();sel=c.id;store.set('wc2.sel',sel);location.hash='case';route();setTimeout(()=>$('#k-name')?.focus(),50)});
+$('#new').addEventListener('click',wizOpen);
+/* 分類精靈 */
+const WZ={
+  q1:{q:'這次申請的對象是？',o:[['同仁本人','受傷、生病或身故的是同仁自己','q2'],['同仁的家屬','配偶、父母、子女、祖父母住院或過世','fam']]},
+  q2:{q:'是否因「執行職務」受傷或罹病？',p:'工作中、出差、加班、公司指派的活動，或經職業醫學科診斷為職業病',o:[['是','在工作中或因工作造成','r:occ'],['否，或不確定','','q3']]},
+  q3:{q:'是否發生在「上下班必經途中」？',p:'住處與公司之間的合理路線與時間',o:[['是，而且沒有重大交通違規','無酒駕、無照駕駛、闖紅燈、逆向等','r:occc'],['是，但有上述違規，或途中繞路辦私事','依審查準則不屬職災','q4'],['否','','q4']]},
+  q4:{q:'是意外受傷，還是生病？',o:[['意外受傷','外來、突發的事故，例如跌倒、車禍、運動受傷','r:acc'],['生病','疾病住院、手術、重大傷病','r:ill']]},
+  fam:{q:'家屬與同仁的關係？',o:Object.entries(R.REL).map(([k,l])=>[l,'','r:fam:'+k])}
+};
+const WR={occ:['職業災害','適用災保法給付（傷病給付不限住院）、雇主原領工資補償，以及福委會因公慰問金、團保意外理賠。'],
+  occc:['職業災害（通勤災害）','上下班途中事故屬職災，請同仁就醫時使用職業傷病門診單；附交通事故初步分析研判表。'],
+  acc:['非職災・意外傷害','適用勞保普通傷病補助費（限住院）、病假半薪、福委會醫療補助與家庭扶助；團保意外醫療、住院日額可理賠。'],
+  ill:['非職災・疾病','適用勞保普通傷病補助費（限住院）、病假半薪、福委會醫療補助、家庭扶助與重大傷病救助；團體傷害保險不賠疾病。'],
+  fam:['家屬事件','適用勞保家屬死亡喪葬津貼，以及福委會家屬醫療補助、重大傷病救助、喪葬奠儀、配偶死亡慰問金。']};
+let wpath=[];
+function wizShow(id){
+  const b=$('#wz-b');
+  if(id.startsWith('r:')){const [,k,rel]=id.split(':');const r=WR[k];
+    b.innerHTML=`<div class="wz-p">判斷結果</div><div class="wz-r"><div class="wz-q">${esc(r[0])}${rel?'・'+esc(R.REL[rel]):''}</div><div class="note">${esc(r[1])}</div></div>
+    <div class="acts"><button id="wz-go">建立案件</button><button class="ghost" id="wz-back">上一步</button></div>`;
+    $('#wz-go').onclick=()=>{const c=blank();if(k==='fam'){c.who='family';c.kind='ill';c.rel=rel}else c.kind=k==='occc'?'occ':k;
+      if(k==='occc')c.type='上下班途中交通事故（通勤災害）';
+      cases.unshift(c);save();sel=c.id;store.set('wc2.sel',sel);$('#wiz').close();location.hash='case';route();setTimeout(()=>$('#k-name')?.focus(),50)};
+  }else{const q=WZ[id];
+    b.innerHTML=`<div class="wz-p">第 ${wpath.length+1} 題</div><div class="wz-q">${esc(q.q)}</div>${q.p?`<div class="note">${esc(q.p)}</div>`:''}
+    <div class="wz-o">${q.o.map(([t,d,n])=>`<button data-n="${esc(n)}"><b>${esc(t)}</b>${d?`<span class="note">${esc(d)}</span>`:''}</button>`).join('')}</div>
+    ${wpath.length?'<div class="acts" style="margin-top:12px"><button class="ghost sm" id="wz-back">上一步</button></div>':''}`;
+    b.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{wpath.push(id);wizShow(x.dataset.n)});}
+  const bk=$('#wz-back');if(bk)bk.onclick=()=>wizShow(wpath.pop());
+  b.querySelector('button')?.focus();
+}
+function wizOpen(){wpath=[];wizShow('q1');try{$('#wiz').showModal()}catch(e){$('#wiz').setAttribute('open','')}}
+$('#wz-x').addEventListener('click',()=>$('#wiz').close());
+$('#new2').addEventListener('click',wizOpen);
+const gOpen=store.get('wc2.guide',true);$('#guide').open=gOpen;
+$('#guide').addEventListener('toggle',()=>store.set('wc2.guide',$('#guide').open));
+
 
 /* 案件內容 */
 const F=[['name','同仁姓名'],['emp','工號'],['unit','單位']];

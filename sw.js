@@ -1,5 +1,5 @@
-/* 職災案件管理 離線快取。更新 App 檔案時，把版本號 C 改掉（例如 wc-v4），使用者下次開啟就會更新。 */
-const C='wc-v4';
+/* 傷病補助案件管理 離線快取。更新 App 檔案時，把版本號 C 改掉（例如 wc-v4），使用者下次開啟就會更新。 */
+const C='wc-v5';
 const A=['./','./index.html','./rules.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
 const FONT=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
