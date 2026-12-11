@@ -48,7 +48,8 @@ h3{font-size:17px;margin:0 0 6px}
 .kpi.bad b{color:var(--red)}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;align-items:start}
-@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.cgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+@media(max-width:900px){.grid2,.cgrid{grid-template-columns:minmax(0,1fr)}}
 table.t{width:100%;border-collapse:collapse;font-size:15px}
 table.t th,table.t td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
 table.t th{font-size:13px;color:var(--mute);font-weight:500}
@@ -155,6 +156,24 @@ dialog#wiz::backdrop{background:rgba(10,12,16,.55)}
 .wz-o button b{display:block;font-weight:700}
 .wz-r{border-left:6px solid var(--yel);padding:4px 0 4px 14px;margin:6px 0 14px}
 .wz-p{font-size:13px;color:var(--mute);margin-bottom:10px}
+/* 申請說明 */
+.ib{min-height:30px;padding:2px 10px;font-size:13px;font-weight:700;border-radius:99px;background:transparent;color:var(--c,var(--ink));border:1px solid currentColor;margin-left:8px;vertical-align:2px}
+.ib:hover{background:var(--panel)}
+.miss{color:var(--red);font-size:13px;font-weight:700}
+.it .a .note,.it .a .miss{white-space:normal;display:inline-block;max-width:100%;text-align:right}.it .h>span:first-child{flex:1 1 auto}
+dialog#info.gov{--c:var(--gov)}dialog#info.emp{--c:var(--emp)}dialog#info.wel{--c:var(--wel)}dialog#info.grp{--c:var(--grp)}
+dialog#info{border:0;border-radius:18px;padding:0;width:min(680px,96vw);max-height:88vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog#info::backdrop{background:rgba(10,12,16,.55)}
+.in-h{position:sticky;top:0;background:var(--blk);color:#f4f2ec;padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:6px solid var(--c)}
+.in-h h3{margin:0;font-size:19px;color:#fff}.in-h .note{color:#c9c6bd}
+.in-h button{background:transparent;color:#fff;border:1px solid #555;flex:none}
+.in-b{padding:6px 20px 20px}
+.in-b h4{font-size:15px;margin:18px 0 6px;display:flex;gap:8px;align-items:center}
+.in-b h4::before{content:'';width:4px;height:16px;border-radius:2px;background:var(--c)}
+.in-b ul,.in-b ol{margin:0;padding-left:1.3em}.in-b li{margin:3px 0}
+.in-b .calc{background:var(--panel);border-radius:10px;padding:10px 12px}
+.in-b .mine{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-top:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
+.in-b .mine b{white-space:nowrap}
 /* 密碼鎖 */
 body.locked header nav,body.locked main,body.locked footer,body.locked #lk-btn{display:none!important}
 .lock{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:32px 16px}
@@ -281,7 +300,8 @@ footer a{color:inherit}
 </div></section>
 </main>
 
-<footer><div class="wrap">依據：勞工職業災害保險及保護法、勞動基準法第 59 條、H2G002 同仁福利優惠實施辦法（A2 版 2021.04.01）、新光產險團體傷害保險定稿摘要。金額為估算，以勞保局、福委會、保險公司核定為準。勞保局專線 0800-078-777。<a href="https://www.bli.gov.tw/">勞保局網站</a></div></footer>
+<footer><div class="wrap">依據：勞工職業災害保險及保護法、勞動基準法第 59 條、H2G002 同仁福利優惠實施辦法（A2 版 2021.04.01）、新光產險團體傷害保險定稿摘要。金額為估算，以勞保局、福委會、保險公司核定為準。勞保局總機 (02)2396-1266、勞動部勞工諮詢 1955。<a href="https://www.bli.gov.tw/">勞保局網站</a></div></footer>
+<dialog id="info" aria-labelledby="in-t"><div class="in-h" id="in-h"></div><div class="in-b" id="in-b"></div></dialog>
 <dialog id="wiz" aria-labelledby="wz-t"><div class="wz-h"><b id="wz-t">新增案件：判斷類型</b><button class="sm" id="wz-x">關閉</button></div><div class="wz-b" id="wz-b"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
@@ -312,7 +332,7 @@ function applySet(){const s=store.get('wc2.set',{});for(const k in SET_KEYS){if(
 const DEF={grpMedCap:R.CFG.grpMedCap,grpDaily:R.CFG.grpDaily,grpDailyMax:R.CFG.grpDailyMax};
 
 /* 案件資料 */
-const blank=()=>({id:'c'+Date.now().toString(36),kind:'occ',who:'self',rel:'spouse',fam:'',insY:'',name:'',emp:'',unit:'',role:'general',hire:'',acc:fd(today()),type:'',desc:'',hosp:false,admit:'',out:'',ret:'',dis:false,disd:'',death:false,dth:'',fun:'',ins:'',wage:'',copay:0,selfPay:0,major:false,majorFee:0,st:{},docs:{},closed:false,created:fd(today())});
+const blank=()=>({id:'c'+Date.now().toString(36),commute:false,kind:'occ',who:'self',rel:'spouse',fam:'',insY:'',name:'',emp:'',unit:'',role:'general',hire:'',acc:fd(today()),type:'',desc:'',hosp:false,admit:'',out:'',ret:'',dis:false,disd:'',death:false,dth:'',fun:'',ins:'',wage:'',copay:0,selfPay:0,major:false,majorFee:0,st:{},docs:{},closed:false,created:fd(today())});
 let cases=[];
 const demo=()=>{const t=today(),a=addD(t,-40);return [
   Object.assign(blank(),{id:'demo1',name:'範例：陳○○',emp:'A0123',unit:'桃園廠 運務課',hire:'2019-03-01',acc:fd(a),type:'裝卸貨物時遭貨物壓傷左腳',hosp:true,admit:fd(a),out:fd(addD(a,8)),ret:fd(addD(a,52)),ins:'45800',wage:'52000',selfPay:18600,st:{'g-sick':{s:'送件',date:fd(addD(a,20))}}}),
@@ -441,6 +461,27 @@ function renderCases(){
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){sel=o.dataset.open;store.set('wc2.sel',sel);location.hash='case';if(location.hash==='#case')route()}});
 ['#f-all','#fs','#fk'].forEach(s=>$(s).addEventListener('change',renderCases));$('#q').addEventListener('input',renderCases);
 $('#new').addEventListener('click',wizOpen);
+/* 申請說明卡 */
+const amtHtml=a=>typeof a==='number'?money(a):String(a).startsWith('請先填')?`<span class="miss">⚠ ${esc(a)}</span>`:`<span class="note">${esc(a)}</span>`;
+function showInfo(id){
+  const i=R.ITEMS.find(t=>t.id===id);if(!i||!i.how)return;const h=i.how,dlg=$('#info');
+  dlg.className=i.src;
+  const c=location.hash==='#case'?cases.find(x=>x.id===sel):null;let mine='';
+  if(c){const e=evalCase(c),r=e.list.find(t=>t.i.id===id);
+    if(r)mine=`<div class="mine"><b>本案估算</b><span>${amtHtml(r.amt)}</span><b>本案期限</b><span>${r.due.d?dueTxt(r.due.d)+'　':''}${esc(r.due.t)}</span>${r.na?`<b>資格</b><span class="miss">⚠ ${esc(r.na)}</span>`:''}<b>目前進度</b><span>${esc(r.status)}</span></div>`}
+  $('#in-h').innerHTML=`<div><div class="note">${esc(R.S[i.src].name)}${i.who==='family'?'・家屬事件':''}</div><h3 id="in-t">${esc(i.name)}</h3></div><button class="sm" id="in-x">關閉</button>`;
+  const L=(a,o)=>a&&a.length?`<${o?'ol':'ul'}>${a.map(t=>`<li>${esc(t)}</li>`).join('')}</${o?'ol':'ul'}>`:'';
+  $('#in-b').innerHTML=mine+`<h4>申請條件</h4>${L(h.cond)}<h4>金額怎麼算</h4><div class="calc">${esc(h.calc)}</div>
+    <h4>申請方式</h4>${L(h.steps,1)}<h4>應備文件</h4>${L(i.docs)}<h4>期限</h4><p style="margin:0">${esc(i.term||'—')}</p>
+    ${h.tips&&h.tips.length?`<h4>承辦提醒</h4>${L(h.tips)}`:''}<h4>受理窗口</h4><p style="margin:0">${esc(h.where||'')}</p>
+    <p class="note" style="margin-top:16px">內容依現行法規與公司辦法整理，實際以主管機關、福委會、保險公司規定與核定為準。</p>`;
+  $('#in-x').onclick=()=>dlg.close();
+  try{dlg.showModal()}catch(x){dlg.setAttribute('open','')}
+  $('#in-b').scrollTop=0;$('#in-x').focus();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){e.preventDefault();e.stopPropagation();showInfo(b.dataset.info)}},true);
+$('#info').addEventListener('click',e=>{if(e.target.id==='info')$('#info').close()});
+
 /* 分類精靈 */
 const WZ={
   q1:{q:'這次申請的對象是？',o:[['同仁本人','受傷、生病或身故的是同仁自己','q2'],['同仁的家屬','配偶、父母、子女、祖父母住院或過世','fam']]},
@@ -461,7 +502,7 @@ function wizShow(id){
     b.innerHTML=`<div class="wz-p">判斷結果</div><div class="wz-r"><div class="wz-q">${esc(r[0])}${rel?'・'+esc(R.REL[rel]):''}</div><div class="note">${esc(r[1])}</div></div>
     <div class="acts"><button id="wz-go">建立案件</button><button class="ghost" id="wz-back">上一步</button></div>`;
     $('#wz-go').onclick=()=>{const c=blank();if(k==='fam'){c.who='family';c.kind='ill';c.rel=rel}else c.kind=k==='occc'?'occ':k;
-      if(k==='occc')c.type='上下班途中交通事故（通勤災害）';
+      if(k==='occc'){c.type='上下班途中交通事故（通勤災害）';c.commute=true}
       cases.unshift(c);save();sel=c.id;store.set('wc2.sel',sel);$('#wiz').close();location.hash='case';route();setTimeout(()=>$('#k-name')?.focus(),50)};
   }else{const q=WZ[id];
     b.innerHTML=`<div class="wz-p">第 ${wpath.length+1} 題</div><div class="wz-q">${esc(q.q)}</div>${q.p?`<div class="note">${esc(q.p)}</div>`:''}
@@ -498,7 +539,7 @@ function caseForm(c){
   <fieldset><legend>${c.who==='family'?'家屬傷病／事故':'事故或傷病'}</legend>
   <div class="row"><label>${c.who==='family'?'發生日期':'事故／發病日期'}<input type="date" data-k="acc" value="${v('acc')}"></label><label>${c.who==='family'?'結束日（可留空）':'復工日（未復工留空）'}<input type="date" data-k="ret" value="${v('ret')}"></label></div>
   <label>經過或病名<input data-k="type" value="${v('type')}" placeholder="例：裝卸貨物時被壓傷、假日騎車跌倒、肺炎住院"></label>
-  <div class="sev"><label><input type="checkbox" data-k="hosp"${c.hosp?' checked':''}>住院</label><label><input type="checkbox" data-k="dis"${c.dis?' checked':''}>永久失能</label><label><input type="checkbox" data-k="death"${c.death?' checked':''}>身故</label><label><input type="checkbox" data-k="major"${c.major?' checked':''}>健保重大傷病</label></div>
+  <div class="sev">${c.kind==='occ'&&c.who!=='family'?`<label><input type="checkbox" data-k="commute"${c.commute?' checked':''}>上下班途中（通勤災害）</label>`:''}<label><input type="checkbox" data-k="hosp"${c.hosp?' checked':''}>住院</label><label><input type="checkbox" data-k="dis"${c.dis?' checked':''}>永久失能</label><label><input type="checkbox" data-k="death"${c.death?' checked':''}>身故</label><label><input type="checkbox" data-k="major"${c.major?' checked':''}>健保重大傷病</label></div>
   <div class="row sub-f" data-show="hosp"${c.hosp?'':' hidden'}><label>入院日<input type="date" data-k="admit" value="${v('admit')}"></label><label>出院日<input type="date" data-k="out" value="${v('out')}"></label></div>
   <div class="sub-f" data-show="dis"${c.dis?'':' hidden'}><label>失能診斷日<input type="date" data-k="disd" value="${v('disd')}"></label></div>
   <div class="row sub-f" data-show="death"${c.death?'':' hidden'}><label>死亡日期<input type="date" data-k="dth" value="${v('dth')}"></label><label>出殯日<input type="date" data-k="fun" value="${v('fun')}"></label></div>
@@ -516,7 +557,7 @@ function renderCase(){
   const c=cases.find(x=>x.id===sel);
   if(!c){$('#cw').innerHTML=`<div class="empty">請先在「案件總覽」點選一個案件，或新增案件。<div style="margin-top:12px"><a href="#cases">回到案件總覽</a></div></div>`;return}
   $('#cw').innerHTML=`<div class="acts" style="justify-content:space-between;margin-bottom:14px"><div><a href="#cases" class="note">← 案件總覽</a><h2 id="c-title">${esc(c.name||'新案件')}</h2></div><a href="#print" class="btnl">申請摘要／列印</a></div>
-  <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)"><div>${caseForm(c)}</div><div id="res"></div></div>`;
+  <div class="grid2 cgrid"><div>${caseForm(c)}</div><div id="res"></div></div>`;
   renderRes(c);
 }
 const STS=['待辦','送件','核准','入帳','不申請'];
@@ -541,7 +582,7 @@ function renderRes(c){
   ${Object.keys(R.S).map(s=>{const rs=e.list.filter(r=>r.i.src===s);if(!rs.length)return '';
     const sub=rs.filter(r=>!r.na&&r.status!=='不申請').reduce((t,r)=>t+(typeof r.amt==='number'?r.amt:0),0);
     return `<div class="src ${s}"><span>${esc(R.S[s].name)}</span><span class="nw">${money(sub)}</span></div>`+rs.map(r=>`<div class="it ${s}${r.na||r.status==='不申請'?' na':''}">
-    <div class="h"><b>${esc(r.i.name)}</b><span class="a">${typeof r.amt==='number'?money(r.amt):'<span class="note">'+esc(r.amt)+'</span>'}</span></div>
+    <div class="h"><span><b>${esc(r.i.name)}</b>${r.i.how?`<button type="button" class="ib" data-info="${r.i.id}" aria-label="${esc(r.i.name)} 申請說明">ⓘ 說明</button>`:''}</span><span class="a">${amtHtml(r.amt)}</span></div>
     ${r.na?`<div class="note">⚠ ${esc(r.na)}</div>`:''}${r.note?`<div class="note">${esc(r.note)}</div>`:''}
     <div class="note">期限：${r.due.d?`<span class="due ${r.status==='待辦'?dueCls(r.due.d):''}">${dueTxt(r.due.d)}</span>　`:''}${esc(r.due.t)}</div>
     <div class="ctl"><select data-st="${r.i.id}" aria-label="${esc(r.i.name)} 進度">${STS.map(t=>`<option${r.status===t?' selected':''}>${t}</option>`).join('')}${r.na?`<option${r.status==='不適用'?' selected':''}>不適用</option>`:''}</select>
@@ -570,7 +611,7 @@ $('#cw').addEventListener('click',e=>{const c=cases.find(x=>x.id===sel);if(!c)re
 function renderRules(){
   $('#rv').textContent=`規則版本：${R.version}。規則寫在 rules.js，辦法修訂時改那個檔案即可。`;
   const rk=$('#rk').value;
-  $('#rtab tbody').innerHTML=R.ITEMS.filter(i=>!rk||(rk==='family'?i.who==='family':i.who==='self'&&i.k.includes(rk))).map(i=>`<tr><td class="${i.src} nw"><span class="dot"></span>${esc(R.S[i.src].short)}</td><td><b>${esc(i.name)}</b><br><span class="tag k-${i.who==='family'?'fam':i.k.length===1?i.k[0]:i.k.length===3?'all':'acc'}">${esc(i.who==='family'?'家屬事件':i.k.length===3?'職災・非職災皆適用':i.k.map(k=>R.KIND[k]).join('、'))}</span></td><td>${esc(i.when||'')}</td><td>${esc(i.calc||'')}</td><td class="nw">${esc(i.term||'')}</td><td class="note">${esc(i.docs.join('、'))}</td></tr>`).join('');
+  $('#rtab tbody').innerHTML=R.ITEMS.filter(i=>!rk||(rk==='family'?i.who==='family':i.who==='self'&&i.k.includes(rk))).map(i=>`<tr><td class="${i.src} nw"><span class="dot"></span>${esc(R.S[i.src].short)}</td><td><b>${esc(i.name)}</b><button type="button" class="ib ${i.src}" data-info="${i.id}" aria-label="${esc(i.name)} 申請說明">ⓘ</button><br><span class="tag k-${i.who==='family'?'fam':i.k.length===1?i.k[0]:i.k.length===3?'all':'acc'}">${esc(i.who==='family'?'家屬事件':i.k.length===3?'職災・非職災皆適用':i.k.map(k=>R.KIND[k]).join('、'))}</span></td><td>${esc(i.when||'')}</td><td>${esc(i.calc||'')}</td><td class="nw">${esc(i.term||'')}</td><td class="note">${esc(i.docs.join('、'))}</td></tr>`).join('');
 }
 
 $('#rk').addEventListener('change',renderRules);
