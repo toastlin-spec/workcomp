@@ -1,5 +1,5 @@
 /* 傷病補助案件管理 離線快取。更新 App（重新打包 app.enc）時，把版本號 C 改掉（例如 wc-v9），使用者下次開啟就會更新。 */
-const C='wc-v8';
+const C='wc-v9';
 const A=['./','./index.html','./app.enc','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
 const FONT=/^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
