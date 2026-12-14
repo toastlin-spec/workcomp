@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>傷病補助案件管理</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16181d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<!-- 本頁只是密碼門。App 內容加密存在 app.enc，須輸入存取密碼（或已啟用裝置的個人密碼）才能解開。 -->
+<style id="ld-css">
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--panel:light-dark(#f4f4f1,#1a1e24);--ink:light-dark(#16181d,#eceae4);--mute:light-dark(#5b6068,#a3a8b0);--rule:light-dark(#dedcd5,#2c313a);--yel:#ffc400;--blk:#16181d;--red:light-dark(#c8102e,#ff6b7d)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif}
+.hz{height:10px;background:repeating-linear-gradient(-45deg,var(--yel) 0 14px,var(--blk) 14px 28px)}
+header{background:var(--blk);color:#f4f2ec;padding:16px max(4vw,16px)}
+h1{font-weight:900;font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:0;max-width:1240px;margin-inline:auto}h1 b{color:var(--yel)}
+.lock{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:32px 16px}
+.lk{width:min(420px,100%);background:var(--panel);border-radius:18px;padding:26px 24px}
+.lk h2{margin:0 0 6px}.note{font-size:13px;color:var(--mute)}
+label{display:block;font-size:14px;font-weight:500;margin:0 0 10px}
+input{font:inherit;font-size:16px;width:100%;padding:8px 10px;min-height:42px;border:1px solid var(--rule);border-radius:9px;background:var(--bg);color:var(--ink);margin-top:3px}
+button{font:inherit;font-weight:700;min-height:44px;padding:9px 16px;border-radius:10px;border:0;background:var(--yel);color:var(--blk);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+button:disabled{opacity:.6;cursor:wait}
+.pw{display:flex;gap:8px;align-items:end}.pw label{flex:1;margin:0}
+.err{color:var(--red);font-size:14px;min-height:1.4em;margin:6px 0}
+details{margin-top:14px;font-size:14px}summary{cursor:pointer;color:var(--mute)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="hz"></div>
+<header><h1>傷病補助<b>案件管理</b></h1></header>
+<main class="lock"><div class="lk" id="lk"><p class="note">載入中…</p></div></main>
+<noscript><p style="text-align:center">請開啟 JavaScript 才能使用。</p></noscript>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),TE=new TextEncoder(),TD=new TextDecoder();
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const del=(...k)=>{try{k.forEach(x=>localStorage.removeItem(x))}catch(e){}};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e});
+try{if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+
+let PKG=null,carry=null,fails=0,waitUntil=0;
+async function pkg(){if(PKG)return PKG;const r=await fetch('app.enc',{cache:'no-cache'});if(!r.ok)throw new Error('net');return PKG=await r.json()}
+async function pwKey(pw,salt,iter){const b=await crypto.subtle.importKey('raw',TE.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const dec=async(k,iv,ct)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv)},k,ub(ct)));
+
+/* 解開 App 並在本頁啟動 */
+async function openApp(raw,pkey){
+  const p=await pkg(),dk=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const {files}=JSON.parse(TD.decode(await dec(dk,p.iv,p.ct)));
+  const doc=new DOMParser().parseFromString(files['app.html'],'text/html');
+  const scripts=[...doc.querySelectorAll('script')].map(s=>s.getAttribute('src')?files[s.getAttribute('src')]:s.textContent);
+  doc.querySelectorAll('script').forEach(s=>s.remove());
+  window.__WC={raw,pkey};
+  doc.querySelectorAll('style').forEach(s=>{const n=document.createElement('style');n.textContent=s.textContent;document.head.append(n)});
+  $('#ld-css').remove();
+  document.body.innerHTML=doc.body.innerHTML;
+  for(const code of scripts){const s=document.createElement('script');s.textContent=code;document.body.append(s)}
+}
+
+function tooMany(e){if(Date.now()<waitUntil){e.textContent=`嘗試太多次，請 ${Math.ceil((waitUntil-Date.now())/1000)} 秒後再試`;return true}return false}
+function failed(e,msg){fails++;if(fails>=5){waitUntil=Date.now()+30000;fails=0}e.textContent=fails?`${msg}（${fails}/5）`:'錯誤次數過多，請 30 秒後再試';$('#lk-p').select()}
+function form(h,intro,label,ac,btn,extra=''){
+  $('#lk').innerHTML=`<h2>${h}</h2><p class="note">${intro}</p>
+  <form id="lkf"><input type="text" autocomplete="username" value="承辦人" hidden>
+  <div class="pw"><label>${label}<input id="lk-p" type="password" autocomplete="${ac}" required></label><button type="button" class="ghost" id="lk-v">顯示</button></div>
+  <div class="err" id="lk-e" role="alert"></div><button style="width:100%" id="lk-go">${btn}</button></form>${extra}`;
+  $('#lk-v').onclick=()=>{const i=$('#lk-p');i.type=i.type==='password'?'text':'password';$('#lk-v').textContent=i.type==='password'?'顯示':'隱藏'};
+  setTimeout(()=>$('#lk-p').focus(),30);return $('#lkf')}
+const busy=on=>{const g=$('#lk-go');if(g)g.disabled=on};
+
+/* 新裝置：輸入存取密碼 */
+function accessUI(msg){
+  const f=form('🔒 請輸入存取密碼',msg||'本 App 僅供授權承辦人使用。第一次在這台裝置開啟，請輸入主管提供的存取密碼。','存取密碼','off','進入');
+  f.onsubmit=async ev=>{ev.preventDefault();const e=$('#lk-e');if(tooMany(e))return;e.textContent='驗證中…';busy(true);
+    let p;try{p=await pkg()}catch(x){e.textContent='無法下載 App，請連上網路後再試';busy(false);return}
+    let raw;try{raw=await dec(await pwKey($('#lk-p').value,ub(p.salt),p.iter),p.wiv,p.wk)}catch(x){failed(e,'存取密碼錯誤');busy(false);return}
+    try{await openApp(raw,carry)}catch(x){e.textContent='App 檔案損毀，請重新整理';busy(false)}};
+}
+/* 已啟用的裝置：輸入個人密碼 */
+function personalUI(vt,ak){
+  const f=form('🔒 請輸入密碼','傷病補助案件管理已鎖定。','密碼','current-password','解鎖',
+    `<details><summary>忘記密碼？</summary><p class="note">密碼無法找回。若有先前複製的備份，可清除後重新設定，再到「設定與備份」匯入。清除後須重新輸入存取密碼。</p>
+    <label>輸入「清除全部資料」以確認<input id="lk-c" autocomplete="off"></label><button type="button" class="ghost" id="lk-reset">清除資料並重設</button></details>`);
+  f.onsubmit=async ev=>{ev.preventDefault();const e=$('#lk-e');if(tooMany(e))return;e.textContent='驗證中…';busy(true);
+    let k,raw;try{k=await pwKey($('#lk-p').value,ub(vt.salt),vt.iter||310000);raw=await dec(k,ak.iv,ak.ct)}catch(x){failed(e,'密碼錯誤');busy(false);return}
+    fails=0;
+    try{await openApp(raw,k)}catch(x){
+      if(String(x&&x.message)==='net'){e.textContent='無法下載 App，請連上網路後再試';busy(false);return}
+      /* 資料金鑰已更換：改用新的存取密碼，個人密碼與案件資料保留 */
+      del('wc2.ak');carry=k;accessUI('主管已更新存取密碼，請輸入新的存取密碼（案件資料會保留）。')}};
+  $('#lk-reset').onclick=()=>{const e=$('#lk-e');if($('#lk-c').value.trim()!=='清除全部資料'){e.textContent='請輸入「清除全部資料」';return}
+    del('wc2.vault','wc2.cases','wc2.ak');accessUI()};
+}
+
+if(!(window.crypto&&crypto.subtle)){$('#lk').innerHTML='<h2>無法啟用加密</h2><p>請用 HTTPS 網址開啟本 App，或改用 Chrome、Edge、Safari 最新版。</p>';return}
+const vt=get('wc2.vault'),ak=get('wc2.ak');
+if(vt&&ak)personalUI(vt,ak);else accessUI();
+})();
+</script>
+</body>
+</html>
